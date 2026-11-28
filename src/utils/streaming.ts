@@ -20,14 +20,16 @@ export async function handleSSEStream(
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith(":")) continue;
 
-      if (trimmed === "data: [DONE]") {
-        onDone?.(usage);
-        return;
-      }
+      if (trimmed.startsWith("data:")) {
+        // SSE permits data fields with or without one space after the colon.
+        const data = trimmed.slice(5).replace(/^ /, "");
+        if (data === "[DONE]") {
+          onDone?.(usage);
+          return;
+        }
 
-      if (trimmed.startsWith("data: ")) {
         try {
-          const json = JSON.parse(trimmed.slice(6));
+          const json = JSON.parse(data);
           const delta = json.choices?.[0]?.delta;
           if (delta?.content) {
             onToken(delta.content);
