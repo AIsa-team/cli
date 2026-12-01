@@ -70,4 +70,35 @@ describe("handleSSEStream", () => {
 
     expect(usage).toEqual({ prompt_tokens: 3, completion_tokens: 1 });
   });
+
+  it("emits data fields without a space after the colon across chunks", async () => {
+    const res = sseResponse([
+      'da',
+      'ta:{"choices":[{"delta":{"content":" hello "}}]}\r\n\r\n',
+      'data: {"choices":[{"delta":{"content":"world"}}]}\n\n',
+      'data:[DONE]\n\n',
+    ]);
+
+    const tokens: string[] = [];
+    await handleSSEStream(res, (t) => tokens.push(t));
+
+    expect(tokens).toEqual([" hello ", "world"]);
+  });
+
+  it("recognizes unspaced usage and DONE fields before later data", async () => {
+    const res = sseResponse([
+      'data:{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":2}}\n\n',
+      'data:[DONE]\n\n',
+      'data: {"choices":[{"delta":{"content":"after done"}}]}\n\n',
+    ]);
+
+    const tokens: string[] = [];
+    const completions: unknown[] = [];
+    await handleSSEStream(res, (t) => tokens.push(t), (usage) => {
+      completions.push(usage);
+    });
+
+    expect(tokens).toEqual([]);
+    expect(completions).toEqual([{ prompt_tokens: 7, completion_tokens: 2 }]);
+  });
 });
